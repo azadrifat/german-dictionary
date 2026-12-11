@@ -59,14 +59,19 @@ class PixelOe extends StatelessWidget {
 }
 
 /// "Wörterbuch" in Space Mono with the pixel ö. The ö is sized to the font's
-/// lowercase height (0.496 em) so ring and letters line up on the baseline.
+/// lowercase height (0.496 em) and placed on the text baseline, which is
+/// measured from the font, so ring and letters line up.
+/// [dy] nudges the ö: a positive value moves it down (in units of font size).
 class Wordmark extends StatelessWidget {
-  const Wordmark({super.key, this.size = 22, this.color});
+  const Wordmark({super.key, this.size = 22, this.color, this.dy = 0});
   final double size;
   final Color? color;
+  final double dy;
 
   @override
   Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final fs = scaler.scale(size);
     final style = TextStyle(
       fontFamily: kMonoFont,
       fontWeight: FontWeight.w700,
@@ -74,20 +79,38 @@ class Wordmark extends StatelessWidget {
       height: 1.2,
       color: color ?? Theme.of(context).colorScheme.onSurface,
     );
-    final h = size * 0.744; // 1.5 x x-height: the ring (4 of 6 rows) = x-height
+    final tp = TextPainter(
+      text: TextSpan(text: 'W', style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final baseline = tp.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    final textHeight = tp.height;
+    tp.dispose();
+
+    final h = fs * 0.744; // 1.5 x x-height: the 4-row ring equals the x-height
+    final w = h * 5 / 6;
+    final gap = fs * 0.1;
     return Row(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
       children: [
         Text('W', style: style),
-        SizedBox(width: size * 0.1),
-        Baseline(
-          baseline: h,
-          baselineType: TextBaseline.alphabetic,
-          child: PixelOe(height: h),
+        SizedBox(width: gap),
+        SizedBox(
+          width: w,
+          height: textHeight,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 0,
+                top: baseline - h + dy * fs,
+                child: PixelOe(height: h),
+              ),
+            ],
+          ),
         ),
-        SizedBox(width: size * 0.1),
+        SizedBox(width: gap),
         Text('rterbuch', style: style),
       ],
     );

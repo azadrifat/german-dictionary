@@ -10,7 +10,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// Where the dictionary database is downloaded from (GitHub Release).
 const String kDataUrl =
-    'https://github.com/azadrifat/german-dictionary/releases/download/data-v1/dictionary.db.gz';
+    'https://github.com/azadrifat/german-dictionary/releases/download/data-v2/dictionary.db.gz';
 
 /// One row in a result list.
 class Hit {
@@ -191,6 +191,18 @@ class Store extends ChangeNotifier {
     } finally {
       client.close();
     }
+  }
+
+  /// Downloads the newest dictionary file over the old one, then reopens it.
+  /// The old file stays in place until the new one is complete.
+  Future<void> updateDb(
+    void Function(double? fraction, String message) onProgress,
+  ) async {
+    await download(onProgress);
+    await _db?.close();
+    _db = null;
+    await openDb();
+    notifyListeners();
   }
 
   // ------------------------------------------------------------ search

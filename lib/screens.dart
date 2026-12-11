@@ -203,6 +203,7 @@ class HitTile extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------- home
+/// Bottom navigation: Search, Learn, Favorites, Settings.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -211,6 +212,57 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _index == 0, // back from another tab goes to Search first
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _index = 0);
+      },
+      child: Scaffold(
+        resizeToAvoidBottomInset: false, // each tab handles the keyboard itself
+        body: IndexedStack(
+          index: _index,
+          children: const [
+            _SearchTab(),
+            LearnPage(),
+            FavoritesPage(),
+            SettingsPage(),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _index,
+          onDestinationSelected: (i) => setState(() => _index = i),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+            NavigationDestination(
+              icon: Icon(Icons.auto_stories_outlined),
+              selectedIcon: Icon(Icons.auto_stories),
+              label: 'Learn',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.star_border),
+              selectedIcon: Icon(Icons.star),
+              label: 'Favorites',
+            ),
+            NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchTab extends StatefulWidget {
+  const _SearchTab();
+
+  @override
+  State<_SearchTab> createState() => _SearchTabState();
+}
+
+class _SearchTabState extends State<_SearchTab> {
   final TextEditingController _controller = TextEditingController();
   Timer? _debounce;
   int _ticket = 0;
@@ -246,29 +298,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Wordmark(size: 20),
-        actions: [
-          IconButton(
-            tooltip: 'Learn',
-            icon: const Icon(Icons.school_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const LearnPage()),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Favorites',
-            icon: const Icon(Icons.star_border),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const FavoritesPage()),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Icons.tune),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-            ),
-          ),
-        ],
       ),
       body: Column(
         children: [
@@ -429,6 +458,18 @@ class SettingsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          const ListTile(
+            leading: Icon(Icons.system_update_alt),
+            title: Text('Dictionary data'),
+            subtitle: Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: DictionaryUpdateButton(),
+              ),
+            ),
+          ),
+          const Divider(),
           const AudioPacksSection(),
           const Divider(),
           const ListTile(
@@ -436,7 +477,7 @@ class SettingsPage extends StatelessWidget {
             title: Text('About'),
             subtitle: Text(
               'Offline German-English dictionary. No ads, no tracking.\n'
-              'Version 0.2',
+              'Version 0.4',
             ),
           ),
           const ListTile(

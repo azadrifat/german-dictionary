@@ -8,8 +8,21 @@ import 'screens.dart';
 const List<String> kLevels = ['A1', 'A2', 'B1'];
 
 // ---------------------------------------------------------------- learn
-class LearnPage extends StatelessWidget {
+class LearnPage extends StatefulWidget {
   const LearnPage({super.key});
+
+  @override
+  State<LearnPage> createState() => _LearnPageState();
+}
+
+class _LearnPageState extends State<LearnPage> {
+  late Future<bool> _check = store.hasLevels();
+  int _gen = 0; // bump to rebuild the lists after a dictionary update
+
+  void _refresh() => setState(() {
+        _check = store.hasLevels();
+        _gen++;
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -21,27 +34,99 @@ class LearnPage extends StatelessWidget {
           bottom: TabBar(tabs: [for (final l in kLevels) Tab(text: l)]),
         ),
         body: FutureBuilder<bool>(
-          future: store.hasLevels(),
+          future: _check,
           builder: (context, snap) {
             if (!snap.hasData) return const SizedBox.shrink();
             if (snap.data == false) {
-              return const Center(
+              return Center(
                 child: Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Text(
-                    'This dictionary file has no levels yet. '
-                    'Update the dictionary data to get the A1, A2 and B1 lists.',
-                    textAlign: TextAlign.center,
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'This dictionary file has no levels yet. Update the '
+                        'dictionary data to get the A1, A2 and B1 lists.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 20),
+                      DictionaryUpdateButton(onDone: _refresh),
+                    ],
                   ),
                 ),
               );
             }
             return TabBarView(
+              key: ValueKey(_gen),
               children: [for (final l in kLevels) _LevelList(level: l)],
             );
           },
         ),
       ),
+    );
+  }
+}
+
+/// Button that downloads the newest dictionary file, with progress.
+class DictionaryUpdateButton extends StatefulWidget {
+  const DictionaryUpdateButton({super.key, this.onDone});
+  final VoidCallback? onDone;
+
+  @override
+  State<DictionaryUpdateButton> createState() => _DictionaryUpdateButtonState();
+}
+
+class _DictionaryUpdateButtonState extends State<DictionaryUpdateButton> {
+  bool _busy = false;
+  double? _progress;
+  String _message = '';
+  String? _error;
+
+  Future<void> _run() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _progress = null;
+      _message = 'Starting...';
+    });
+    try {
+      await store.updateDb((fraction, message) {
+        if (mounted) {
+          setState(() {
+            _progress = fraction;
+            _message = message;
+          });
+        }
+      });
+      widget.onDone?.call();
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_busy) ...[
+          SizedBox(width: 240, child: LinearProgressIndicator(value: _progress)),
+          const SizedBox(height: 6),
+          Text(_message),
+        ] else
+          FilledButton.tonal(
+            onPressed: _run,
+            child: const Text('Update dictionary data'),
+          ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+      ],
     );
   }
 }
