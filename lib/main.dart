@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'data.dart';
+import 'logo.dart';
 import 'screens.dart';
 
 void main() {
@@ -65,7 +66,6 @@ class _BootState extends State<Boot> {
   double? _progress;
   String _message = '';
   String _error = '';
-  bool _update = false; // true when an older dictionary is installed
 
   @override
   void initState() {
@@ -78,38 +78,11 @@ class _BootState extends State<Boot> {
     try {
       await store.init();
       if (await store.hasDb()) {
-        if (store.dataVersion >= kDataVersion) {
-          await store.openDb();
-          if (mounted) setState(() => _state = 'ready');
-        } else if (mounted) {
-          setState(() {
-            _update = true;
-            _state = 'needs';
-          });
-        }
+        await store.openDb();
+        if (mounted) setState(() => _state = 'ready');
       } else {
-        if (mounted) {
-          setState(() {
-            _update = false;
-            _state = 'needs';
-          });
-        }
+        if (mounted) setState(() => _state = 'needs');
       }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _state = 'error';
-          _error = '$e';
-        });
-      }
-    }
-  }
-
-  /// "Not now": keep using the older dictionary.
-  Future<void> _skip() async {
-    try {
-      await store.openDb();
-      if (mounted) setState(() => _state = 'ready');
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -149,7 +122,7 @@ class _BootState extends State<Boot> {
 
   @override
   Widget build(BuildContext context) {
-    if (_state == 'ready') return const HomeShell();
+    if (_state == 'ready') return const HomeScreen();
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -159,25 +132,13 @@ class _BootState extends State<Boot> {
         body = Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(32),
-              ),
-              child: Icon(Icons.menu_book_rounded,
-                  size: 56, color: scheme.onPrimaryContainer),
-            ),
-            const SizedBox(height: 24),
-            Text(kAppName, style: theme.textTheme.headlineLarge),
+            const LogoTile(size: 112),
+            const SizedBox(height: 28),
+            const Wordmark(size: 30),
             const SizedBox(height: 12),
             Text(
-              _update
-                  ? 'A new version of the dictionary is ready, with more '
-                      'examples, expressions and related words '
-                      '(roughly 35 MB). Please use Wi-Fi.'
-                  : 'The dictionary data has to be downloaded once '
-                      '(roughly 35 MB). Please use Wi-Fi.',
+              'The dictionary data has to be downloaded once: about 30 MB to '
+              'download, about 110 MB on your phone. Please use Wi-Fi.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge
                   ?.copyWith(color: scheme.onSurfaceVariant),
@@ -186,12 +147,8 @@ class _BootState extends State<Boot> {
             FilledButton.icon(
               onPressed: _download,
               icon: const Icon(Icons.download_rounded),
-              label: Text(_update ? 'Download update' : 'Download'),
+              label: const Text('Download'),
             ),
-            if (_update) ...[
-              const SizedBox(height: 8),
-              TextButton(onPressed: _skip, child: const Text('Not now')),
-            ],
           ],
         );
         break;
